@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), var(--font-devanagari), system-ui, sans-serif;
+  --color-canvas: #f7fafc;
+  --color-surface: #ffffff;
+  --color-slate-hero: #0f172a;
+  --color-brand: #0d9488;
+  --color-brand-bright: #10b981;
+  --color-safe: #059669;
+  --color-safe-soft: #ecfdf5;
+  --color-warn: #d97706;
+  --color-warn-soft: #fffbeb;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #f7fafc;
+  color: #0f172a;
+}
+
+body {
+  font-family: var(--font-plus-jakarta), var(--font-devanagari), system-ui, sans-serif;
+  background-color: #f7fafc;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(13, 148, 136, 0.06), transparent 34%),
+    radial-gradient(circle at 88% 4%, rgba(16, 185, 129, 0.05), transparent 28%);
+  min-height: 100vh;
+}
+
+/* Signature Laser Scan Beam */
+@keyframes laserSweep {
+  0% {
+    top: 4%;
+    opacity: 0.9;
+  }
+  50% {
+    top: 90%;
+    opacity: 1;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.9;
+  }
+}
+
+.laser-beam {
+  animation: laserSweep 2.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+/* Skeleton Shimmer */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
