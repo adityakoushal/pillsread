@@ -8,7 +8,6 @@ import { matchCatalogMedicine } from "@/lib/mock-data";
 import { getExpiryInfo } from "@/lib/utils";
 import type {
   MedicineExpiryStatus,
-  MedicineLookupErrorCode,
   MedicineLookupFailure,
   MedicineLookupSuccess,
 } from "@/lib/types";
@@ -37,36 +36,44 @@ Rules:
 - If the requested language is "hi", write uses, timing, and warnings in simple Devanagari Hindi while keeping name and activeSalt readable in English.`;
 
 function analysisError(
-  code: MedicineLookupErrorCode,
   message: string,
-  status: number,
-  reason?: string
+  status: number
 ) {
   const response: MedicineLookupFailure = {
     isMedicine: false,
-    code,
     message,
-    ...(reason ? { reason } : {}),
   };
-  return NextResponse.json(
-    response,
-    { status }
-  );
+  return NextResponse.json(response, { status });
 }
 
-function notMedicineResponse(isImage: boolean, reason?: string) {
-  return analysisError(
-    isImage ? "not_medicine_image" : "not_found",
-    isImage
-      ? "This does not look like a medicine strip."
-      : "Medicine not found",
-    422,
-    reason
-  );
+function notMedicineResponse() {
+  return analysisError("Medicine not found", 422);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function logBedrockError(error: unknown) {
+  if (!(error instanceof Error)) {
+    console.error("Bedrock invocation failed with a non-Error value");
+    return;
+  }
+
+  const metadata =
+    isRecord(error) && isRecord(error.$metadata) ? error.$metadata : undefined;
+  console.error("Bedrock invocation failed", {
+    name: error.name,
+    message: error.message,
+    httpStatusCode:
+      typeof metadata?.httpStatusCode === "number"
+        ? metadata.httpStatusCode
+        : undefined,
+    requestId:
+      typeof metadata?.requestId === "string"
+        ? metadata.requestId
+        : undefined,
+  });
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -135,7 +142,6 @@ export async function POST(req: NextRequest) {
       const sample = matchCatalogMedicine("Dolo 650");
       if (!sample) {
         return analysisError(
-          "analysis_error",
           "The sample medicine is unavailable.",
           500
         );
@@ -163,11 +169,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (query && !imageBase64 && isClearlyInvalidTextQuery(query)) {
-      return notMedicineResponse(false);
+      return notMedicineResponse();
     }
 
     if (!query && !imageBase64) {
-      return notMedicineResponse(false);
+      return notMedicineResponse();
     }
 
     if (
@@ -176,7 +182,7 @@ export async function POST(req: NextRequest) {
         imageMimeType.toLowerCase()
       )
     ) {
-      return notMedicineResponse(true);
+      return notMedicineResponse();
     }
 
     const hasStaticAwsCreds = Boolean(
@@ -189,11 +195,14 @@ export async function POST(req: NextRequest) {
       !hasStaticAwsCreds &&
       process.env.USE_BEDROCK_IAM_ROLE !== "true"
     ) {
+      console.error(
+        "Bedrock invocation skipped: no AWS credentials configured for local development."
+      );
       const message =
         language === "hi"
           ? "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।"
           : "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.";
-      return analysisError("service_unavailable", message, 503);
+      return analysisError(message, 503);
     }
 
     try {
@@ -250,7 +259,6 @@ export async function POST(req: NextRequest) {
       const jsonMatch = textOut.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
         return analysisError(
-          "invalid_response",
           "Could not verify the medicine. Please try again.",
           502
         );
@@ -261,7 +269,6 @@ export async function POST(req: NextRequest) {
         parsed = JSON.parse(jsonMatch[0]);
       } catch {
         return analysisError(
-          "invalid_response",
           "Could not verify the medicine. Please try again.",
           502
         );
@@ -269,7 +276,6 @@ export async function POST(req: NextRequest) {
 
       if (!isRecord(parsed)) {
         return analysisError(
-          "invalid_response",
           "Could not verify the medicine. Please try again.",
           502
         );
@@ -278,22 +284,18 @@ export async function POST(req: NextRequest) {
       if (parsed.isMedicine === false) {
         if (!isConfidence(parsed.confidence) || typeof parsed.reason !== "string") {
           return analysisError(
-            "invalid_response",
             "Could not verify the medicine. Please try again.",
             502
           );
         }
-        return notMedicineResponse(Boolean(imageBase64), parsed.reason);
+        return notMedicineResponse();
       }
 
       const expiryDate = parsed.expiryDate;
       const confidence = parsed.confidence;
       const status = parsed.status;
       if (confidence === "low") {
-        return notMedicineResponse(
-          Boolean(imageBase64),
-          typeof parsed.reason === "string" ? parsed.reason : undefined
-        );
+        return notMedicineResponse();
       }
 
       if (
@@ -317,7 +319,6 @@ export async function POST(req: NextRequest) {
         !isStringArray(parsed.warnings)
       ) {
         return analysisError(
-          "invalid_response",
           "Could not verify the medicine. Please try again.",
           502
         );
@@ -349,17 +350,16 @@ export async function POST(req: NextRequest) {
       };
       return NextResponse.json(analysis);
     } catch (bedrockErr) {
-      console.error("Bedrock medicine analysis failed:", bedrockErr);
+      logBedrockError(bedrockErr);
       const message =
         language === "hi"
           ? "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।"
           : "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.";
-      return analysisError("service_unavailable", message, 503);
+      return analysisError(message, 503);
     }
   } catch (error) {
     console.error("analyze-medicine error:", error);
     return analysisError(
-      "analysis_error",
       "Could not analyze medicine. Please try again.",
       500
     );

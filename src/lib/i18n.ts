@@ -31,6 +31,7 @@ export const UI_COPY: Record<
       medicineNotFound: string;
       imageNotMedicine: string;
       serviceUnavailable: string;
+      lookupFailed: string;
     };
     scanSteps: [string, string, string];
     result: {
@@ -136,6 +137,7 @@ export const UI_COPY: Record<
         "This does not look like a medicine strip. Please upload a clear photo of a medicine strip or label.",
       serviceUnavailable:
         "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.",
+      lookupFailed: "The lookup could not be completed. Please try again.",
     },
     scanSteps: [
       "Reading label...",
@@ -252,6 +254,7 @@ export const UI_COPY: Record<
         "यह दवा की पत्ती जैसी नहीं दिखती। कृपया दवा की पत्ती या लेबल की साफ़ फोटो अपलोड करें।",
       serviceUnavailable:
         "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।",
+      lookupFailed: "जाँच पूरी नहीं हो सकी। कृपया फिर से प्रयास करें।",
     },
     scanSteps: [
       "लेबल पढ़ा जा रहा है...",

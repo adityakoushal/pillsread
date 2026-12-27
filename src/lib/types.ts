@@ -23,18 +23,9 @@ export type MedicineLookupSuccess = Omit<MedicineAnalysis, "confidence"> & {
   status: MedicineExpiryStatus;
 };
 
-export type MedicineLookupErrorCode =
-  | "not_found"
-  | "not_medicine_image"
-  | "service_unavailable"
-  | "invalid_response"
-  | "analysis_error";
-
 export interface MedicineLookupFailure {
   isMedicine: false;
-  code: MedicineLookupErrorCode;
   message: string;
-  reason?: string;
 }
 
 export type MedicineLookupResponse =

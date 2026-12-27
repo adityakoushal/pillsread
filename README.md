@@ -79,10 +79,18 @@ Create a `.env.local` file for local development (on deploy, Amplify automatical
 AMPLIFY_BACKEND_URL=
 AMPLIFY_BACKEND_PUBLISHABLE_KEY=
 
-# Optional: Amazon Bedrock AI Analysis (falls back to built-in catalog if omitted)
+# Amazon Bedrock live analysis (the 1-click demo uses the curated catalog)
 AWS_REGION=us-east-1
 BEDROCK_MODEL_ID=us.anthropic.claude-3-5-haiku-20241022-v1:0
 # Or: BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
+
+# In Amplify, prefer the SSR compute IAM role with bedrock:InvokeModel permission.
+# Do not add long-lived AWS keys to source control.
+# Local development can use the AWS SDK credential chain or temporary credentials:
+# AWS_ACCESS_KEY_ID=
+# AWS_SECRET_ACCESS_KEY=
+# AWS_SESSION_TOKEN=
+# USE_BEDROCK_IAM_ROLE=true
 
 # Optional: Geoapify Places API for live nearby pharmacies
 GEOAPIFY_API_KEY=

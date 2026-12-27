@@ -47,14 +47,14 @@ export default function HomePage() {
       const data = (await res.json()) as MedicineLookupResponse;
       if (!res.ok || data.isMedicine !== true) {
         const messages = UI_COPY[language].analysis;
-        const errorCode = data.isMedicine === false ? data.code : undefined;
         const message =
-          errorCode === "service_unavailable" ||
-          errorCode === "analysis_error"
+          res.status === 503
             ? messages.serviceUnavailable
-            : payload.imageBase64
-              ? messages.imageNotMedicine
-              : messages.medicineNotFound;
+            : res.status >= 500
+              ? messages.lookupFailed
+              : payload.imageBase64
+                ? messages.imageNotMedicine
+                : messages.medicineNotFound;
 
         setAnalysisMessage(message);
         window.setTimeout(() => {
@@ -72,7 +72,7 @@ export default function HomePage() {
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 120);
     } catch {
-      setAnalysisMessage(UI_COPY[language].analysis.serviceUnavailable);
+      setAnalysisMessage(UI_COPY[language].analysis.lookupFailed);
       window.setTimeout(() => {
         resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 120);
