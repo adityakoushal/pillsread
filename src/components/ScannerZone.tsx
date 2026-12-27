@@ -65,7 +65,7 @@ export function ScannerZone({
     <section className="mx-auto max-w-5xl px-4 pt-8 pb-6 sm:px-6 sm:pt-12">
       {/* Hero Headline */}
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 1, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
         className="mx-auto mb-8 max-w-3xl text-center"
