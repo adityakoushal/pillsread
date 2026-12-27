@@ -5,49 +5,63 @@ import {
   type ContentBlock,
 } from "@aws-sdk/client-bedrock-runtime";
 import { matchCatalogMedicine } from "@/lib/mock-data";
-import type { MedicineAnalysis } from "@/lib/types";
+import { getExpiryInfo } from "@/lib/utils";
+import type {
+  MedicineExpiryStatus,
+  MedicineLookupErrorCode,
+  MedicineLookupFailure,
+  MedicineLookupSuccess,
+} from "@/lib/types";
 
 const BEDROCK_SYSTEM_PROMPT = `You are a careful, plain-language pharmacist assistant for PillsRead.
-Given an image of a medicine strip/prescription or a medicine name, return STRICT JSON ONLY with no markdown fences, no commentary, and no extra keys:
+First determine whether the input image or text is an actual pharmaceutical medicine, such as a medicine strip, package, tablet, syrup, or capsule.
+Return STRICT JSON ONLY, in the requested language where applicable, with no markdown fences, commentary, or extra keys. The first three properties must be isMedicine, confidence, and reason:
 {
-  "recognized": true,
-  "medicine_name": "string",
-  "active_salt": "string (e.g., Paracetamol (650mg))",
-  "purpose_plain": "simple plain-language explanation in requested language",
-  "dosage_timing": "e.g., After food, as directed by doctor",
-  "expiry_date": "YYYY-MM-DD or null if unreadable",
-  "warnings": ["2-3 short plain-language safety notes"],
-  "confidence": "high | medium | low"
+  "isMedicine": true,
+  "confidence": "high",
+  "reason": "briefly explain why this is identifiable as a medicine",
+  "name": "medicine name",
+  "activeSalt": "active ingredient and strength",
+  "expiryDate": "YYYY-MM-DD or null if unreadable",
+  "status": "Safe",
+  "uses": "plain-language explanation",
+  "timing": "plain-language timing, without prescribing",
+  "warnings": ["short safety notes"]
 }
-If the input does not clearly identify a medicine, return exactly {"recognized":false}. Do not guess or invent a medicine, active salt, or expiry date.
+If the text is random or gibberish, or the image is not clearly an actual medicine or its packaging, set isMedicine to false and set name, activeSalt, expiryDate, status, uses, timing, and warnings to null. Include confidence and a brief reason.
+For a readable expiryDate, status must be exactly "Safe", "Expiring Soon", or "Expired". Use null for status when expiryDate is null. confidence must be exactly "high", "medium", or "low".
+Never guess, invent, or fall back to a medicine, active salt, or expiry date. An unreadable expiry must be null; never estimate it.
 Rules:
 - Never diagnose or prescribe.
 - Use simple language understandable by older adults and caregivers.
-- If the requested language is "hi", write purpose_plain, dosage_timing, and warnings in simple Devanagari Hindi while keeping medicine_name and active_salt readable in English.`;
-
-const ANALYSIS_ERRORS = {
-  unavailable: {
-    en: "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.",
-    hi: "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।",
-  },
-  notRecognized: {
-    en: "Medicine not recognized. Please check the name or try a clearer strip photo.",
-    hi: "दवा की पहचान नहीं हो सकी। नाम जांचें या दवा की पट्टी की स्पष्ट तस्वीर आज़माएँ।",
-  },
-  invalidResponse: {
-    en: "Could not verify the medicine. Please check the name or try a clearer strip photo.",
-    hi: "दवा की पुष्टि नहीं हो सकी। नाम जांचें या दवा की पट्टी की स्पष्ट तस्वीर आज़माएँ।",
-  },
-} as const;
+- If the requested language is "hi", write uses, timing, and warnings in simple Devanagari Hindi while keeping name and activeSalt readable in English.`;
 
 function analysisError(
-  language: "en" | "hi",
-  error: keyof typeof ANALYSIS_ERRORS,
-  status: number
+  code: MedicineLookupErrorCode,
+  message: string,
+  status: number,
+  reason?: string
 ) {
+  const response: MedicineLookupFailure = {
+    isMedicine: false,
+    code,
+    message,
+    ...(reason ? { reason } : {}),
+  };
   return NextResponse.json(
-    { error: ANALYSIS_ERRORS[error][language] },
+    response,
     { status }
+  );
+}
+
+function notMedicineResponse(isImage: boolean, reason?: string) {
+  return analysisError(
+    isImage ? "not_medicine_image" : "not_found",
+    isImage
+      ? "This does not look like a medicine strip."
+      : "Medicine not found",
+    422,
+    reason
   );
 }
 
@@ -57,6 +71,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+function isConfidence(value: unknown): value is "high" | "medium" | "low" {
+  return value === "high" || value === "medium" || value === "low";
+}
+
+function isValidExpiryDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function getMedicineExpiryStatus(
+  expiryDate: string | null
+): MedicineExpiryStatus {
+  const status = getExpiryInfo(expiryDate).status;
+  if (status === "unknown") return null;
+  if (status === "expiring") return "Expiring Soon";
+  return status === "safe" ? "Safe" : "Expired";
+}
+
+function isClearlyInvalidTextQuery(query: string): boolean {
+  const trimmed = query.trim();
+  if (trimmed.length < 3) return true;
+
+  const letters = trimmed.match(/\p{L}/gu) ?? [];
+  if (letters.length === 0) return true;
+
+  const latinLetters = letters
+    .filter((letter) => /^[a-z]$/i.test(letter))
+    .join("")
+    .toLowerCase();
+  const containsNonLatinLetters = latinLetters.length !== letters.length;
+
+  return (
+    !containsNonLatinLetters &&
+    latinLetters.length >= 3 &&
+    /^[bcdfghjklmnpqrstvwxyz]+$/.test(latinLetters) &&
+    latinLetters !== "bcg"
+  );
 }
 
 export async function POST(req: NextRequest) {
@@ -77,14 +134,18 @@ export async function POST(req: NextRequest) {
     if (body.demo === true) {
       const sample = matchCatalogMedicine("Dolo 650");
       if (!sample) {
-        return NextResponse.json(
-          { error: "The sample medicine is unavailable." },
-          { status: 500 }
+        return analysisError(
+          "analysis_error",
+          "The sample medicine is unavailable.",
+          500
         );
       }
 
       return NextResponse.json({
         ...sample,
+        isMedicine: true,
+        reason: "Explicit sample demo data.",
+        status: getMedicineExpiryStatus(sample.expiry_date),
         purpose_plain:
           language === "hi" && sample.purpose_plain_hi
             ? sample.purpose_plain_hi
@@ -101,22 +162,33 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (query && !imageBase64 && isClearlyInvalidTextQuery(query)) {
+      return notMedicineResponse(false);
+    }
+
     if (!query && !imageBase64) {
-      return NextResponse.json(
-        { error: "Please upload a medicine photo or enter a medicine name." },
-        { status: 400 }
-      );
+      return notMedicineResponse(false);
+    }
+
+    if (
+      imageBase64 &&
+      !["image/jpeg", "image/png", "image/webp"].includes(
+        imageMimeType.toLowerCase()
+      )
+    ) {
+      return notMedicineResponse(true);
     }
 
     const hasAwsCreds = Boolean(
       process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
     );
 
-    if (
-      !hasAwsCreds &&
-      process.env.USE_BEDROCK_IAM_ROLE !== "true"
-    ) {
-      return analysisError(language, "unavailable", 503);
+    if (!hasAwsCreds && process.env.USE_BEDROCK_IAM_ROLE !== "true") {
+      const message =
+        language === "hi"
+          ? "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।"
+          : "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.";
+      return analysisError("service_unavailable", message, 503);
     }
 
     try {
@@ -149,8 +221,8 @@ export async function POST(req: NextRequest) {
 
       content.push({
         text: query
-          ? `Analyze the medicine "${query}". Requested output language: ${language}. Return strict JSON only.`
-          : `Read this medicine strip or prescription photo carefully. Extract medicine_name, active_salt, expiry_date, and explain it in plain ${language === "hi" ? "Hindi" : "English"}. Return strict JSON only.`,
+          ? `Determine whether "${query}" is a real pharmaceutical medicine. Requested output language: ${language}. Return the required JSON only.`
+          : `Determine whether this image shows a real pharmaceutical medicine, medicine strip, or package. If it does, read the label and return the required JSON in ${language === "hi" ? "Hindi" : "English"}.`,
       });
 
       const command = new ConverseCommand({
@@ -172,73 +244,119 @@ export async function POST(req: NextRequest) {
 
       const jsonMatch = textOut.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
-        return analysisError(language, "invalidResponse", 502);
+        return analysisError(
+          "invalid_response",
+          "Could not verify the medicine. Please try again.",
+          502
+        );
       }
 
       let parsed: unknown;
       try {
         parsed = JSON.parse(jsonMatch[0]);
       } catch {
-        return analysisError(language, "invalidResponse", 502);
+        return analysisError(
+          "invalid_response",
+          "Could not verify the medicine. Please try again.",
+          502
+        );
       }
 
       if (!isRecord(parsed)) {
-        return analysisError(language, "invalidResponse", 502);
+        return analysisError(
+          "invalid_response",
+          "Could not verify the medicine. Please try again.",
+          502
+        );
       }
 
-      if (parsed.recognized === false || parsed.confidence === "low") {
-        return analysisError(language, "notRecognized", 422);
+      if (parsed.isMedicine === false) {
+        if (!isConfidence(parsed.confidence) || typeof parsed.reason !== "string") {
+          return analysisError(
+            "invalid_response",
+            "Could not verify the medicine. Please try again.",
+            502
+          );
+        }
+        return notMedicineResponse(Boolean(imageBase64), parsed.reason);
       }
 
-      const expiryDate = parsed.expiry_date;
+      const expiryDate = parsed.expiryDate;
       const confidence = parsed.confidence;
-      if (
-        parsed.recognized !== true ||
-        typeof parsed.medicine_name !== "string" ||
-        !parsed.medicine_name.trim() ||
-        typeof parsed.active_salt !== "string" ||
-        !parsed.active_salt.trim() ||
-        typeof parsed.purpose_plain !== "string" ||
-        typeof parsed.dosage_timing !== "string" ||
-        (expiryDate !== null &&
-          (typeof expiryDate !== "string" ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate))) ||
-        !isStringArray(parsed.warnings) ||
-        (confidence !== "high" && confidence !== "medium")
-      ) {
-        return analysisError(language, "invalidResponse", 502);
+      const status = parsed.status;
+      if (confidence === "low") {
+        return notMedicineResponse(
+          Boolean(imageBase64),
+          typeof parsed.reason === "string" ? parsed.reason : undefined
+        );
       }
 
-      return NextResponse.json({
-        medicine_name: parsed.medicine_name,
-        active_salt: parsed.active_salt,
-        purpose_plain: parsed.purpose_plain,
+      if (
+        parsed.isMedicine !== true ||
+        typeof parsed.reason !== "string" ||
+        !parsed.reason.trim() ||
+        !isConfidence(confidence) ||
+        confidence === "low" ||
+        typeof parsed.name !== "string" ||
+        !parsed.name.trim() ||
+        typeof parsed.activeSalt !== "string" ||
+        !parsed.activeSalt.trim() ||
+        typeof parsed.uses !== "string" ||
+        typeof parsed.timing !== "string" ||
+        (expiryDate !== null && !isValidExpiryDate(expiryDate)) ||
+        (expiryDate === null
+          ? status !== null
+          : status !== "Safe" &&
+            status !== "Expiring Soon" &&
+            status !== "Expired") ||
+        !isStringArray(parsed.warnings)
+      ) {
+        return analysisError(
+          "invalid_response",
+          "Could not verify the medicine. Please try again.",
+          502
+        );
+      }
+
+      const analysis: MedicineLookupSuccess = {
+        isMedicine: true,
+        confidence,
+        reason: parsed.reason,
+        medicine_name: parsed.name,
+        active_salt: parsed.activeSalt,
+        purpose_plain: parsed.uses,
         purpose_plain_hi:
-          typeof parsed.purpose_plain_hi === "string"
-            ? parsed.purpose_plain_hi
+          typeof parsed.uses_hi === "string"
+            ? parsed.uses_hi
             : undefined,
-        dosage_timing: parsed.dosage_timing,
+        dosage_timing: parsed.timing,
         dosage_timing_hi:
-          typeof parsed.dosage_timing_hi === "string"
-            ? parsed.dosage_timing_hi
+          typeof parsed.timing_hi === "string"
+            ? parsed.timing_hi
             : undefined,
         expiry_date: expiryDate,
+        status: getMedicineExpiryStatus(expiryDate),
         warnings: parsed.warnings,
         warnings_hi: isStringArray(parsed.warnings_hi)
           ? parsed.warnings_hi
           : undefined,
-        confidence,
         source: "bedrock",
-      } satisfies MedicineAnalysis);
+      };
+      return NextResponse.json(analysis);
     } catch (bedrockErr) {
       console.error("Bedrock medicine analysis failed:", bedrockErr);
-      return analysisError(language, "unavailable", 503);
+      const message =
+        language === "hi"
+          ? "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।"
+          : "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.";
+      return analysisError("service_unavailable", message, 503);
     }
   } catch (error) {
     console.error("analyze-medicine error:", error);
-    return NextResponse.json(
-      { error: "Could not analyze medicine. Please try again." },
-      { status: 500 }
+    return analysisError(
+      "analysis_error",
+      "Could not analyze medicine. Please try again.",
+      500
     );
   }
 }

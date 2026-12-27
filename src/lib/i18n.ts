@@ -27,6 +27,11 @@ export const UI_COPY: Record<
       trust2: string;
       trust3: string;
     };
+    analysis: {
+      medicineNotFound: string;
+      imageNotMedicine: string;
+      serviceUnavailable: string;
+    };
     scanSteps: [string, string, string];
     result: {
       duplicateTitle: string;
@@ -123,6 +128,14 @@ export const UI_COPY: Record<
       trust1: "AI Label Read",
       trust2: "Duplicate Salt Guard",
       trust3: "Live Open Stores",
+    },
+    analysis: {
+      medicineNotFound:
+        "Medicine not found. Please check the spelling and enter a valid medicine name.",
+      imageNotMedicine:
+        "This does not look like a medicine strip. Please upload a clear photo of a medicine strip or label.",
+      serviceUnavailable:
+        "Live AI service is currently unavailable. Please check the Bedrock configuration and try again.",
     },
     scanSteps: [
       "Reading label...",
@@ -231,6 +244,14 @@ export const UI_COPY: Record<
       trust1: "AI लेबल रीड",
       trust2: "डुप्लिकेट सॉल्ट गार्ड",
       trust3: "लाइव खुली दुकानें",
+    },
+    analysis: {
+      medicineNotFound:
+        "दवा नहीं मिली। कृपया वर्तनी जाँचें और दवा का सही नाम लिखें।",
+      imageNotMedicine:
+        "यह दवा की पत्ती जैसी नहीं दिखती। कृपया दवा की पत्ती या लेबल की साफ़ फोटो अपलोड करें।",
+      serviceUnavailable:
+        "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।",
     },
     scanSteps: [
       "लेबल पढ़ा जा रहा है...",

@@ -14,6 +14,33 @@ export interface MedicineAnalysis {
   source?: "bedrock" | "demo-catalog";
 }
 
+export type MedicineExpiryStatus = "Safe" | "Expiring Soon" | "Expired" | null;
+
+export type MedicineLookupSuccess = Omit<MedicineAnalysis, "confidence"> & {
+  isMedicine: true;
+  confidence: "high" | "medium";
+  reason: string;
+  status: MedicineExpiryStatus;
+};
+
+export type MedicineLookupErrorCode =
+  | "not_found"
+  | "not_medicine_image"
+  | "service_unavailable"
+  | "invalid_response"
+  | "analysis_error";
+
+export interface MedicineLookupFailure {
+  isMedicine: false;
+  code: MedicineLookupErrorCode;
+  message: string;
+  reason?: string;
+}
+
+export type MedicineLookupResponse =
+  | MedicineLookupSuccess
+  | MedicineLookupFailure;
+
 export interface CabinetMedicine {
   id: string;
   user_id?: string;
