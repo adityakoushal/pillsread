@@ -117,6 +117,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={openAuthModal}
+              aria-label={copy.signIn}
               className="flex h-10 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800"
             >
               <LogIn className="h-3.5 w-3.5" />
