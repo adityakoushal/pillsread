@@ -19,6 +19,7 @@ export default function HomePage() {
     query?: string;
     imageBase64?: string;
     imageMimeType?: string;
+    demo?: boolean;
   }) => {
     setIsAnalyzing(true);
     setResult(null);
@@ -37,7 +38,19 @@ export default function HomePage() {
         new Promise((resolve) => window.setTimeout(resolve, 1850)),
       ]);
 
-      if (!res.ok) throw new Error("Analysis request failed");
+      if (!res.ok) {
+        const errorBody = (await res.json()) as { error?: unknown };
+        toast(
+          typeof errorBody.error === "string"
+            ? errorBody.error
+            : language === "hi"
+              ? "विश्लेषण नहीं हो सका। कृपया पुनः प्रयास करें।"
+              : "Could not analyze medicine. Please try again.",
+          "error"
+        );
+        return;
+      }
+
       const data = (await res.json()) as MedicineAnalysis;
       setResult(data);
 
@@ -75,7 +88,7 @@ export default function HomePage() {
 
   const handleTrySample = () => {
     setPreviewUrl(null);
-    runAnalysis({ query: "Dolo 650" });
+    runAnalysis({ query: "Dolo 650", demo: true });
   };
 
   return (

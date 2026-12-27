@@ -1,8 +1,7 @@
 import type { CabinetMedicine, MedicineAnalysis, PharmacyResult } from "./types";
 
 /**
- * Curated Indian medicine catalog used both for the 1-click Hackathon Demo
- * and as a deterministic fallback if AWS Bedrock credentials aren't configured.
+ * Curated Indian medicine catalog used by the explicitly triggered 1-click demo.
  */
 export const SAMPLE_MEDICINES: MedicineAnalysis[] = [
   {
@@ -118,7 +117,7 @@ export const INITIAL_DEMO_CABINET: CabinetMedicine[] = [
   },
 ];
 
-export function matchCatalogMedicine(query: string): MedicineAnalysis {
+export function matchCatalogMedicine(query: string): MedicineAnalysis | null {
   const q = query.trim().toLowerCase();
   const found = SAMPLE_MEDICINES.find(
     (m) =>
@@ -126,30 +125,7 @@ export function matchCatalogMedicine(query: string): MedicineAnalysis {
       q.includes(m.medicine_name.toLowerCase().split(" ")[0]) ||
       m.active_salt.toLowerCase().includes(q)
   );
-  if (found) return found;
-
-  // Smart generic fallback for any other medicine name typed during a live demo
-  return {
-    medicine_name: query.trim() || "Dolo 650",
-    active_salt: "Paracetamol (650mg)",
-    purpose_plain:
-      "Commonly used to manage fever and mild-to-moderate pain. Connect Amazon Bedrock credentials for live AI lookup of any strip.",
-    purpose_plain_hi:
-      "आमतौर पर बुखार और हल्के दर्द में राहत के लिए उपयोग की जाती है। लाइव AI जांच के लिए Amazon Bedrock कॉन्फ़िगर करें।",
-    dosage_timing: "As directed by your doctor, typically after food",
-    dosage_timing_hi: "डॉक्टर के निर्देशानुसार, सामान्यतः खाने के बाद",
-    expiry_date: "2027-06-30",
-    warnings: [
-      "Always verify the active salt printed on the back of your strip.",
-      "Do not take alongside medicines containing the same active salt.",
-    ],
-    warnings_hi: [
-      "हमेशा पत्ती के पीछे लिखा सक्रिय सॉल्ट ज़रूर जांच लें।",
-      "एक ही सॉल्ट वाली दो दवाइयाँ एक साथ न लें।",
-    ],
-    confidence: "medium",
-    source: "demo-catalog",
-  };
+  return found ?? null;
 }
 
 export function getFallbackPharmacies(

@@ -65,7 +65,7 @@ flowchart LR
 | **Serverless PostgreSQL 17 + PostgREST Data API** | Included in Basic Plan | `$0.00` |
 | **Managed Better Auth** | Included in Basic Plan | `$0.00` |
 | **AWS WAF & Shield Standard** | Built-in by default | `$0.00` |
-| **Amazon Bedrock (Hackathon Demo Usage)** | Optional (`demo-catalog` fallback included) | `$0.00` (local fallback) |
+| **Amazon Bedrock (Live AI Lookup)** | Optional (curated data is used only by the explicit 1-click demo) | Live lookup is usage-based |
 | **Total Monthly Hosting Cost** | **Basic Free Plan** | **`$0.00 / month`** |
 
 ---
