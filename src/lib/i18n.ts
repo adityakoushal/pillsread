@@ -169,7 +169,7 @@ export const UI_COPY: Record<
       noResults: "No pharmacies match your current filters. Try widening the radius.",
       backToScanner: "Back to Scanner",
       usingFallback:
-        "Showing demo nearby pharmacies (grant GPS or add GOOGLE_PLACES_API_KEY for live lookup).",
+        "Showing demo nearby pharmacies (grant GPS or add GEOAPIFY_API_KEY for live lookup).",
     },
     cabinet: {
       title: "Family Cabinet",

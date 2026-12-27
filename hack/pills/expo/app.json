@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "PillsRead",
+    "slug": "pf748f9d91e4c41a1a83a646298566763",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "pf748f9d91e4c41a1a83a646298566763",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.pf748f9d91e4c41a1a83a646298566763"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PillsRead reads the medicine strip photo you choose.",
+          "cameraPermission": "PillsRead uses the camera to photograph a medicine strip.",
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "android": {
+      "package": "app.pf748f9d91e4c41a1a83a646298566763"
+    }
+  }
+}

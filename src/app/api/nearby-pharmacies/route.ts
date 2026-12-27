@@ -35,44 +35,60 @@ export async function GET(req: NextRequest) {
   const salt = searchParams.get("salt") || "";
 
   let pharmacies: PharmacyResult[] = [];
-  let source: "google-places" | "fallback" = "fallback";
+  let source: "geoapify" | "fallback" = "fallback";
 
-  const apiKey = process.env.GOOGLE_PLACES_API_KEY;
+  const apiKey = process.env.GEOAPIFY_API_KEY;
   if (apiKey) {
     try {
-      const placesUrl = new URL(
-        "https://maps.googleapis.com/maps/api/place/nearbysearch/json"
+      const placesUrl = new URL("https://api.geoapify.com/v2/places");
+      placesUrl.searchParams.set("categories", "healthcare.pharmacy");
+      placesUrl.searchParams.set(
+        "filter",
+        `circle:${lng},${lat},${Math.round(radiusKm * 1000)}`
       );
-      placesUrl.searchParams.set("location", `${lat},${lng}`);
-      placesUrl.searchParams.set("radius", String(Math.round(radiusKm * 1000)));
-      placesUrl.searchParams.set("type", "pharmacy");
-      placesUrl.searchParams.set("key", apiKey);
+      placesUrl.searchParams.set("bias", `proximity:${lng},${lat}`);
+      placesUrl.searchParams.set("limit", "12");
+      placesUrl.searchParams.set("apiKey", apiKey);
 
       const res = await fetch(placesUrl.toString(), { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as {
-          results?: Array<{
-            place_id: string;
-            name: string;
-            vicinity?: string;
-            geometry?: { location?: { lat: number; lng: number } };
-            opening_hours?: { open_now?: boolean };
+          features?: Array<{
+            properties?: {
+              place_id?: string;
+              name?: string;
+              address_line1?: string;
+              address_line2?: string;
+              formatted?: string;
+              opening_hours?: string;
+            };
+            geometry?: { coordinates?: [number, number] };
           }>;
         };
 
-        if (data.results && data.results.length > 0) {
-          source = "google-places";
-          pharmacies = data.results.slice(0, 12).map((p) => {
-            const pLat = p.geometry?.location?.lat ?? lat;
-            const pLng = p.geometry?.location?.lng ?? lng;
-            const isOpen = Boolean(p.opening_hours?.open_now);
+        if (data.features && data.features.length > 0) {
+          source = "geoapify";
+          pharmacies = data.features.slice(0, 12).map((feature, index) => {
+            const p = feature.properties || {};
+            const coordinates = feature.geometry?.coordinates;
+            const pLng = coordinates?.[0] ?? lng;
+            const pLat = coordinates?.[1] ?? lat;
+            const openingHours = p.opening_hours?.toLowerCase();
+            const isOpen =
+              !openingHours ||
+              (!openingHours.includes("closed") &&
+                !openingHours.includes("off"));
             return {
-              place_id: p.place_id,
-              store_name: p.name,
-              address: p.vicinity || "Nearby medical store",
+              place_id: p.place_id || `geoapify-${pLng}-${pLat}-${index}`,
+              store_name: p.name || p.address_line1 || "Nearby Pharmacy",
+              address:
+                p.address_line2 ||
+                p.formatted ||
+                p.address_line1 ||
+                "Nearby medical store",
               distance_km: haversineKm(lat, lng, pLat, pLng),
               is_open: isOpen,
-              hours_label: isOpen ? "Open Now" : "Closed",
+              hours_label: p.opening_hours || (isOpen ? "Open Now" : "Closed"),
               phone: "",
               lat: pLat,
               lng: pLng,
@@ -82,7 +98,7 @@ export async function GET(req: NextRequest) {
         }
       }
     } catch (err) {
-      console.warn("Google Places lookup failed, using fallback:", err);
+      console.warn("Geoapify lookup failed, using fallback:", err);
     }
   }
 

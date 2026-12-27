@@ -30,7 +30,7 @@ function PharmaciesContent() {
   const [radiusKm, setRadiusKm] = useState<number>(5);
   const [openOnly, setOpenOnly] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
-  const [source, setSource] = useState<"google-places" | "fallback">("fallback");
+  const [source, setSource] = useState<"geoapify" | "fallback">("fallback");
   const [pharmacies, setPharmacies] = useState<PharmacyResult[]>([]);
   const [markedIds, setMarkedIds] = useState<Record<string, boolean>>({});
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -58,7 +58,7 @@ function PharmaciesContent() {
       const url = `/api/nearby-pharmacies?lat=${coords.lat}&lng=${coords.lng}&radius=${radiusKm}&openOnly=${openOnly}&salt=${encodeURIComponent(salt)}`;
       const res = await fetch(url);
       const data = (await res.json()) as {
-        source: "google-places" | "fallback";
+        source: "geoapify" | "fallback";
         pharmacies: PharmacyResult[];
       };
       setSource(data.source);

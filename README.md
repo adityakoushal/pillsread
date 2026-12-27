@@ -84,8 +84,8 @@ AWS_REGION=us-east-1
 BEDROCK_MODEL_ID=us.anthropic.claude-3-5-haiku-20241022-v1:0
 # Or: BEDROCK_MODEL_ID=amazon.nova-lite-v1:0
 
-# Optional: Google Places API for live nearby pharmacies
-GOOGLE_PLACES_API_KEY=
+# Optional: Geoapify Places API for live nearby pharmacies
+GEOAPIFY_API_KEY=
 
 # Optional: Public base URL
 NEXT_PUBLIC_APP_URL=http://localhost:3000
