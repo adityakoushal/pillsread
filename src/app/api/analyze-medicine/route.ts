@@ -179,11 +179,16 @@ export async function POST(req: NextRequest) {
       return notMedicineResponse(true);
     }
 
-    const hasAwsCreds = Boolean(
+    const hasStaticAwsCreds = Boolean(
       process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY
     );
 
-    if (!hasAwsCreds && process.env.USE_BEDROCK_IAM_ROLE !== "true") {
+    // Amplify SSR may provide credentials through the SDK's default provider chain.
+    if (
+      process.env.NODE_ENV !== "production" &&
+      !hasStaticAwsCreds &&
+      process.env.USE_BEDROCK_IAM_ROLE !== "true"
+    ) {
       const message =
         language === "hi"
           ? "लाइव AI सेवा अभी उपलब्ध नहीं है। कृपया Bedrock कॉन्फ़िगरेशन जांचें और फिर प्रयास करें।"
